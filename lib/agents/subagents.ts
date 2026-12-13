@@ -7,8 +7,19 @@ import {
   SUBAGENT_MAX_TOKENS,
   SUBAGENT_MODEL,
 } from "./config";
-import { EXTRACTOR_INSTRUCTION, EXTRACTOR_SYSTEM_PROMPT } from "./prompts";
-import { ExtractionSchema, type Extraction } from "./schemas";
+import {
+  EVIDENCE_REVIEWER_SYSTEM_PROMPT,
+  EXTRACTOR_INSTRUCTION,
+  EXTRACTOR_SYSTEM_PROMPT,
+  evidenceReviewerInstruction,
+} from "./prompts";
+import {
+  EvidenceReviewSchema,
+  ExtractionSchema,
+  type EvidenceReview,
+  type Extraction,
+  type KeyClaim,
+} from "./schemas";
 
 export type SubagentResult<T> =
   | { ok: true; data: T; tokens: number }
@@ -111,5 +122,20 @@ export function runExtractor(pdfBase64: string): Promise<SubagentResult<Extracti
     instruction: EXTRACTOR_INSTRUCTION,
     pdfBase64,
     schema: ExtractionSchema,
+  });
+}
+
+// Evidence reviewer: sees the paper and the extractor's claims, and nothing
+// else. It never receives the user's research focus, so relevance to the
+// user cannot bias the evidence grade.
+export function runEvidenceReview(
+  pdfBase64: string,
+  claims: KeyClaim[],
+): Promise<SubagentResult<EvidenceReview>> {
+  return runSubagent({
+    system: EVIDENCE_REVIEWER_SYSTEM_PROMPT,
+    instruction: evidenceReviewerInstruction(JSON.stringify(claims, null, 2)),
+    pdfBase64,
+    schema: EvidenceReviewSchema,
   });
 }
