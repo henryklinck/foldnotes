@@ -20,7 +20,7 @@ Live: https://foldnotes.vercel.app · Demo video: `<add link>`
 - **Library.** Status, evidence strength, relevance and reading status per paper; sort by newest, evidence strength or relevance; filter by reading status and task type.
 - **Reading status and notes.** Mark a paper To read, Read or Skip, and keep a personal note.
 - **Focus changed badge.** If you edit your research focus after a review was saved, that paper shows "focus changed since this review".
-- **Evidence eval.** `npm run eval:evidence` scores the evidence reviewer against hand labels (result below).
+- **Evidence eval.** `npm run eval:evidence` scores the evidence reviewer against 7 labels I checked against the paper (result below).
 - **CI.** Lint, typecheck and build on every push.
 
 ## What is incomplete
@@ -46,7 +46,7 @@ In Supabase, turn off "Confirm email" and set the minimum password length to 8.
 
 ## Eval result
 
-The evidence reviewer was run 3 times on Leak Proof PDBBind (arXiv 2308.09639) and compared with 7 hand labels in `evals/evidence.json`:
+The evidence reviewer was run 3 times on Leak Proof PDBBind (arXiv 2308.09639) and compared with 7 labels (drafted with Claude, each checked by me against the paper) in `evals/evidence.json`:
 
 - **Agreement:** 6 of 7 rubric items.
 - **Stability:** 7 of 7 items gave the same verdict in all 3 runs.
@@ -63,10 +63,6 @@ The prompt was not tuned towards the labels.
 - **Papers are untrusted input.** The two agents that read the PDF have no tools. Only the manager can write, through one tool (`save_review`), and it stores the subagents' validated output directly instead of retyping it.
 
 The three prompts are in `lib/agents/prompts.ts`, the Zod schemas in `lib/agents/schemas.ts`, and the models and limits in `lib/agents/config.ts`.
-
-## Prepared before the timebox
-
-Account setup, test papers, research focus text, and eval labels drafted with Claude and reviewed by me.
 
 ## AI tools used
 

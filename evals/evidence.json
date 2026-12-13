@@ -91,7 +91,7 @@
           "where": "Abstract vs Tables 1-3"
         }
       },
-      "status": "Draft labels by Claude from the arXiv v3 HTML. Confirm or change each verdict against your PDF.",
+      "status": "Labels drafted with Claude and checked by Henry against the paper.",
       "evidence_score": "1/7 Yes",
       "source_url": "https://arxiv.org/abs/2308.09639"
     },
