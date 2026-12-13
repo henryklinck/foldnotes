@@ -33,6 +33,8 @@ export type Review = ReviewScores & {
   extraction: unknown;
   relevance_note: string | null;
   brief: string | null;
+  // Code check of each quote against the PDF text; null for older reviews.
+  quote_checks: unknown;
   updated_at: string;
 };
 

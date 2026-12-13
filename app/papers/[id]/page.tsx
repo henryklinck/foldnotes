@@ -21,6 +21,7 @@ import {
   STATUS_LABEL,
   STATUS_VARIANT,
 } from "@/lib/labels";
+import type { QuoteCheck, QuoteChecks } from "@/lib/quote-check";
 import { getUserClient } from "@/lib/supabase/user";
 import type { AgentStep, Paper, Review } from "@/lib/types";
 
@@ -40,13 +41,55 @@ const VERDICT_TEXT: Record<Verdict, string> = {
   NA: "Not applicable",
 };
 
-function Quote({ text, page }: { text: string; page?: number }) {
+// Result of the code check that the quote appears in the PDF text.
+function QuoteBadge({ check, statedPage }: { check: QuoteCheck | null | undefined; statedPage?: number }) {
+  if (!check) return null;
+  if (!check.found) {
+    return (
+      <span
+        className="ml-2 inline-block rounded bg-red-100 px-1.5 py-0.5 text-xs font-medium not-italic text-red-900 dark:bg-red-950 dark:text-red-200"
+        title="This text was not found in the PDF. The model may have paraphrased it, or the PDF's text may differ (equations, tables, scanned pages)."
+      >
+        ✕ quote not found
+      </span>
+    );
+  }
+  const elsewhere = statedPage != null && check.page != null && check.page !== statedPage;
+  return (
+    <span
+      className="ml-2 inline-block rounded bg-green-100 px-1.5 py-0.5 text-xs font-medium not-italic text-green-900 dark:bg-green-950 dark:text-green-200"
+      title="This text appears in the PDF (ignoring spacing, hyphenation and letter case)."
+    >
+      ✓ quote verified{elsewhere ? ` (found on p. ${check.page})` : ""}
+    </span>
+  );
+}
+
+function Quote({
+  text,
+  page,
+  check,
+}: {
+  text: string;
+  page?: number;
+  check?: QuoteCheck | null;
+}) {
   return (
     <blockquote className="mt-2 border-l-2 pl-3 text-sm italic text-muted-foreground">
       &ldquo;{text}&rdquo;
       {page != null && <span className="not-italic"> (p. {page})</span>}
+      <QuoteBadge check={check} statedPage={page} />
     </blockquote>
   );
+}
+
+// The stored check is read defensively; older reviews have none.
+function readQuoteChecks(value: unknown): QuoteChecks | null {
+  const checks = value as Partial<QuoteChecks> | null;
+  if (!checks || !Array.isArray(checks.claims) || typeof checks.rubric !== "object" || !checks.rubric) {
+    return null;
+  }
+  return checks as QuoteChecks;
 }
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
@@ -58,7 +101,13 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   );
 }
 
-function ExtractionCard({ extraction }: { extraction: Extraction }) {
+function ExtractionCard({
+  extraction,
+  checks,
+}: {
+  extraction: Extraction;
+  checks: QuoteChecks | null;
+}) {
   return (
     <section className="rounded-lg border p-5">
       <h2 className="text-lg font-semibold">What they did</h2>
@@ -107,7 +156,7 @@ function ExtractionCard({ extraction }: { extraction: Extraction }) {
               <p>
                 <span className="font-medium">{index + 1}.</span> {claim.claim}
               </p>
-              <Quote text={claim.quote} page={claim.page} />
+              <Quote text={claim.quote} page={claim.page} check={checks?.claims[index]} />
             </li>
           ))}
         </ol>
@@ -116,7 +165,15 @@ function ExtractionCard({ extraction }: { extraction: Extraction }) {
   );
 }
 
-function EvidenceCard({ evidence, label }: { evidence: EvidenceReview; label: string | null }) {
+function EvidenceCard({
+  evidence,
+  label,
+  checks,
+}: {
+  evidence: EvidenceReview;
+  label: string | null;
+  checks: QuoteChecks | null;
+}) {
   return (
     <section className="rounded-lg border p-5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
@@ -141,7 +198,7 @@ function EvidenceCard({ evidence, label }: { evidence: EvidenceReview; label: st
               </div>
               <p className="mt-2 text-sm">{answer.reasoning}</p>
               {answer.quote.trim() ? (
-                <Quote text={answer.quote} />
+                <Quote text={answer.quote} check={checks?.rubric[item]} />
               ) : (
                 <p className="mt-2 text-sm italic text-muted-foreground">
                   No related passage in the paper.
@@ -196,6 +253,8 @@ async function PaperContent({ params }: { params: Promise<{ id: string }> }) {
   // Stored JSON is validated again before rendering.
   const extraction = review ? ExtractionSchema.safeParse(review.extraction) : null;
   const evidence = review?.evidence ? EvidenceReviewSchema.safeParse(review.evidence) : null;
+
+  const quoteChecks = readQuoteChecks(review?.quote_checks);
 
   const rejection = lastRun.find((step) => step.tool === "reject_upload" && step.status === "ok");
   const failure = [...lastRun].reverse().find((step) => step.status === "error");
@@ -290,7 +349,7 @@ async function PaperContent({ params }: { params: Promise<{ id: string }> }) {
           </section>
 
           {evidence?.success ? (
-            <EvidenceCard evidence={evidence.data} label={evidenceLabel(review)} />
+            <EvidenceCard evidence={evidence.data} label={evidenceLabel(review)} checks={quoteChecks} />
           ) : (
             <section className="rounded-lg border p-5 text-sm text-muted-foreground">
               {review.evidence
@@ -300,7 +359,7 @@ async function PaperContent({ params }: { params: Promise<{ id: string }> }) {
           )}
 
           {extraction?.success ? (
-            <ExtractionCard extraction={extraction.data} />
+            <ExtractionCard extraction={extraction.data} checks={quoteChecks} />
           ) : (
             <section className="rounded-lg border p-5 text-sm text-muted-foreground">
               The stored extraction is in an older format and cannot be shown.

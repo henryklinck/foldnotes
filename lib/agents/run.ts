@@ -2,10 +2,16 @@ import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DAILY_PAPER_CAP, MAX_PDF_BYTES, PAPERS_BUCKET } from "@/lib/config";
 import { parsePaperLink, pdfUrlFor } from "@/lib/paper-links";
+import { checkQuotes, countChecks, extractPdfPages, type QuoteChecks } from "@/lib/quote-check";
 import { createAdminClient } from "@/lib/supabase/admin";
 import type { Paper } from "@/lib/types";
 import { DAILY_RUN_CAP } from "./config";
-import { runManager, type ManagerOutcome, type StepStatus } from "./manager";
+import {
+  runManager,
+  type ManagerOutcome,
+  type ReviewToSave,
+  type StepStatus,
+} from "./manager";
 
 // Everything around the manager loop: caps, claiming the paper, getting the
 // PDF, the agent_steps trace and the paper's status. The agents themselves
@@ -201,10 +207,12 @@ async function executeRun(admin: SupabaseClient, paper: Paper, runId: string): P
       },
       // The one place review data is written.
       saveReview: async (review) => {
+        const quote_checks = await verifyQuotes(pdf, review, startStep, finishStep);
         const { error } = await admin.from("reviews").upsert({
           paper_id: paper.id,
           user_id: paper.user_id,
           ...review,
+          quote_checks,
           updated_at: new Date().toISOString(),
         });
         if (error) throw new Error(error.message);
@@ -231,6 +239,45 @@ async function executeRun(admin: SupabaseClient, paper: Paper, runId: string): P
     });
   }
   await setStatus(outcome.status);
+}
+
+// Code check, no model: is every quote the agents returned present in the
+// PDF's text? Logged as its own step in the trace. If the PDF's text cannot be
+// read (for example a scanned paper), the review is saved without the check.
+async function verifyQuotes(
+  pdf: Buffer,
+  review: ReviewToSave,
+  startStep: (agent: string, tool: string, summary: string) => Promise<number | null>,
+  finishStep: (
+    id: number | null,
+    update: { status: StepStatus; summary: string; duration_ms: number; tokens: number },
+  ) => Promise<void>,
+): Promise<QuoteChecks | null> {
+  const startedAt = Date.now();
+  const stepId = await startStep("system", "verify_quotes", "Checking quotes against the PDF text");
+  try {
+    const pages = await extractPdfPages(pdf);
+    if (pages.join("").trim().length < 200) {
+      throw new Error("The PDF has no readable text layer, so quotes could not be checked.");
+    }
+    const checks = checkQuotes(pages, review.extraction, review.evidence);
+    const { found, total } = countChecks(checks);
+    await finishStep(stepId, {
+      status: "ok",
+      summary: `${found} of ${total} quotes found in the PDF text`,
+      duration_ms: Date.now() - startedAt,
+      tokens: 0,
+    });
+    return checks;
+  } catch (error: unknown) {
+    await finishStep(stepId, {
+      status: "error",
+      summary: error instanceof Error ? error.message : "Quotes could not be checked.",
+      duration_ms: Date.now() - startedAt,
+      tokens: 0,
+    });
+    return null;
+  }
 }
 
 // The PDF comes from Storage when it was uploaded or fetched before. For a
