@@ -40,15 +40,27 @@ export function SignUpForm({
     }
 
     try {
-      const { error } = await supabase.auth.signUp({
+      const { data, error } = await supabase.auth.signUp({
         email,
         password,
         options: {
-          emailRedirectTo: `${window.location.origin}/protected`,
+          emailRedirectTo: `${window.location.origin}/library`,
         },
       });
       if (error) throw error;
-      router.push("/auth/sign-up-success");
+      // When email confirmation is on, Supabase hides an existing account by
+      // returning a user with no identities instead of an error.
+      if (data.user && data.user.identities?.length === 0) {
+        setError("User already registered");
+        return;
+      }
+      if (data.session) {
+        // Email confirmation is off: the user is signed in right away.
+        router.push("/library");
+        router.refresh();
+      } else {
+        router.push("/auth/sign-up-success");
+      }
     } catch (error: unknown) {
       setError(error instanceof Error ? error.message : "An error occurred");
     } finally {
@@ -84,6 +96,8 @@ export function SignUpForm({
                 <Input
                   id="password"
                   type="password"
+                  placeholder="At least 8 characters"
+                  autoComplete="new-password"
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -109,7 +123,7 @@ export function SignUpForm({
             <div className="mt-4 text-center text-sm">
               Already have an account?{" "}
               <Link href="/auth/login" className="underline underline-offset-4">
-                Login
+                Sign in
               </Link>
             </div>
           </form>
