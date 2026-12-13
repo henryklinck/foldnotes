@@ -26,6 +26,9 @@ export type ReviewScores = {
   relevance_score: number | null;
   // The stored evidence review; used to count Partial verdicts.
   evidence: unknown;
+  // Present in the library query only.
+  task_type?: string | null;
+  updated_at?: string;
 };
 
 export type Review = ReviewScores & {

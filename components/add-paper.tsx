@@ -53,6 +53,9 @@ function LinkForm() {
           {pending ? "Adding..." : "Add link"}
         </Button>
       </div>
+      <p className="text-xs text-muted-foreground">
+        bioRxiv often blocks automated downloads; upload the PDF if a link fails.
+      </p>
       <Message state={state} />
     </form>
   );

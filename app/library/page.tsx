@@ -6,16 +6,62 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { evidenceLabel, STATUS_LABEL, STATUS_VARIANT, READ_LABEL } from "@/lib/labels";
+import { TASK_TYPES } from "@/lib/agents/schemas";
+import {
+  evidenceLabel,
+  humanize,
+  READ_LABEL,
+  STATUS_LABEL,
+  STATUS_VARIANT,
+  verdictCounts,
+} from "@/lib/labels";
 import { getUserClient } from "@/lib/supabase/user";
-import type { PaperWithScores } from "@/lib/types";
+import type { PaperWithScores, ReadStatus } from "@/lib/types";
+
+type LibrarySearch = { sort?: string; read?: string; task?: string };
+const READ_STATUSES: ReadStatus[] = ["to_read", "read", "skip"];
+const SELECT_CLASS =
+  "h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-sm";
 
 function sourceLabel(paper: PaperWithScores): string {
   if (!paper.source_url) return "PDF upload";
   return paper.source_url.includes("biorxiv.org") ? "bioRxiv" : "arXiv";
 }
 
-async function LibraryContent() {
+// Sorting and filtering are driven by URL query params (?sort=&read=&task=)
+// and applied on the server. Papers without a score sort last.
+function applyView(papers: PaperWithScores[], search: LibrarySearch): PaperWithScores[] {
+  const filtered = papers.filter(
+    (paper) =>
+      (!search.read || paper.read_status === search.read) &&
+      (!search.task || paper.reviews?.task_type === search.task),
+  );
+  if (search.sort === "relevance") {
+    return filtered.sort(
+      (a, b) => (b.reviews?.relevance_score ?? -1) - (a.reviews?.relevance_score ?? -1),
+    );
+  }
+  if (search.sort === "evidence") {
+    // Yes count first, then Partial count as the tie-breaker.
+    const key = (paper: PaperWithScores) =>
+      paper.reviews?.evidence_applicable == null
+        ? -1
+        : (paper.reviews.evidence_yes ?? 0) * 100 +
+          (verdictCounts(paper.reviews.evidence)?.Partial ?? 0);
+    return filtered.sort((a, b) => key(b) - key(a));
+  }
+  return filtered; // already newest first
+}
+
+async function LibraryContent({ searchParams }: { searchParams: Promise<LibrarySearch> }) {
+  const raw = await searchParams;
+  // Only known values are used; anything else falls back to the default.
+  const search: LibrarySearch = {
+    sort: raw.sort === "evidence" || raw.sort === "relevance" ? raw.sort : "newest",
+    read: READ_STATUSES.find((status) => status === raw.read),
+    task: TASK_TYPES.find((task) => task === raw.task),
+  };
+
   const { supabase, userId } = await getUserClient();
   // The proxy already protects this page; this is a second check.
   if (!userId) redirect("/auth/login");
@@ -24,7 +70,9 @@ async function LibraryContent() {
     supabase.from("research_focus").select("user_id").maybeSingle(),
     supabase
       .from("papers")
-      .select("*, reviews(evidence_yes, evidence_applicable, relevance_score, evidence)")
+      .select(
+        "*, reviews(evidence_yes, evidence_applicable, relevance_score, evidence, updated_at, task_type:extraction->>task_type)",
+      )
       .order("created_at", { ascending: false })
       .returns<PaperWithScores[]>(),
   ]);
@@ -34,7 +82,8 @@ async function LibraryContent() {
     return <p className="text-sm text-red-500">{error.message}</p>;
   }
   const hasFocus = focusResult.data !== null;
-  const papers = papersResult.data ?? [];
+  const allPapers = papersResult.data ?? [];
+  const papers = applyView([...allPapers], search);
 
   return (
     <>
@@ -54,15 +103,62 @@ async function LibraryContent() {
 
       <AddPaper />
       <AutoRefresh
-        active={papers.some((p) => p.status === "queued" || p.status === "running")}
+        active={allPapers.some((p) => p.status === "queued" || p.status === "running")}
       />
 
-      {papers.length === 0 ? (
+      {allPapers.length > 0 && (
+        <form method="get" className="flex flex-wrap items-end gap-3 text-sm">
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">Sort by</span>
+            <select name="sort" defaultValue={search.sort} className={SELECT_CLASS}>
+              <option value="newest">Newest</option>
+              <option value="evidence">Evidence strength</option>
+              <option value="relevance">Relevance</option>
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">Reading status</span>
+            <select name="read" defaultValue={search.read ?? ""} className={SELECT_CLASS}>
+              <option value="">All</option>
+              {READ_STATUSES.map((status) => (
+                <option key={status} value={status}>
+                  {READ_LABEL[status]}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1">
+            <span className="text-xs text-muted-foreground">Task type</span>
+            <select name="task" defaultValue={search.task ?? ""} className={SELECT_CLASS}>
+              <option value="">All</option>
+              {TASK_TYPES.map((task) => (
+                <option key={task} value={task}>
+                  {humanize(task)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button type="submit" size="sm" variant="outline">
+            Apply
+          </Button>
+          {(search.read || search.task || search.sort !== "newest") && (
+            <Link href="/library" className="pb-2 text-xs underline underline-offset-4">
+              Reset
+            </Link>
+          )}
+        </form>
+      )}
+
+      {allPapers.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center">
           <p className="font-medium">Your library is empty.</p>
           <p className="mt-2 text-sm text-muted-foreground">
             Paste a link or upload a PDF to add your first paper.
           </p>
+        </div>
+      ) : papers.length === 0 ? (
+        <div className="rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
+          No papers match these filters.
         </div>
       ) : (
         <div className="overflow-x-auto rounded-lg border">
@@ -133,7 +229,11 @@ async function LibraryContent() {
   );
 }
 
-export default function LibraryPage() {
+export default function LibraryPage({
+  searchParams,
+}: {
+  searchParams: Promise<LibrarySearch>;
+}) {
   return (
     <main className="min-h-screen flex flex-col items-center">
       <SiteHeader />
@@ -142,7 +242,7 @@ export default function LibraryPage() {
         <Suspense
           fallback={<p className="text-sm text-muted-foreground">Loading...</p>}
         >
-          <LibraryContent />
+          <LibraryContent searchParams={searchParams} />
         </Suspense>
       </div>
     </main>
