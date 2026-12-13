@@ -6,33 +6,9 @@ import { AutoRefresh } from "@/components/auto-refresh";
 import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { evidenceLabel, STATUS_LABEL, STATUS_VARIANT, READ_LABEL } from "@/lib/labels";
 import { getUserClient } from "@/lib/supabase/user";
-import type { PaperStatus, PaperWithScores, ReadStatus } from "@/lib/types";
-
-const STATUS_LABEL: Record<PaperStatus, string> = {
-  queued: "Queued",
-  running: "Running",
-  done: "Reviewed",
-  failed: "Failed",
-  rejected: "Not a paper",
-};
-
-const STATUS_VARIANT: Record<
-  PaperStatus,
-  "default" | "secondary" | "destructive" | "outline"
-> = {
-  queued: "outline",
-  running: "secondary",
-  done: "default",
-  failed: "destructive",
-  rejected: "destructive",
-};
-
-const READ_LABEL: Record<ReadStatus, string> = {
-  to_read: "To read",
-  read: "Read",
-  skip: "Skip",
-};
+import type { PaperWithScores } from "@/lib/types";
 
 function sourceLabel(paper: PaperWithScores): string {
   if (!paper.source_url) return "PDF upload";
@@ -48,7 +24,7 @@ async function LibraryContent() {
     supabase.from("research_focus").select("user_id").maybeSingle(),
     supabase
       .from("papers")
-      .select("*, reviews(evidence_yes, evidence_applicable, relevance_score)")
+      .select("*, reviews(evidence_yes, evidence_applicable, relevance_score, evidence)")
       .order("created_at", { ascending: false })
       .returns<PaperWithScores[]>(),
   ]);
@@ -105,7 +81,12 @@ async function LibraryContent() {
               {papers.map((paper) => (
                 <tr key={paper.id} className="border-b last:border-b-0">
                   <td className="p-3">
-                    <p className="font-medium">{paper.title}</p>
+                    <Link
+                      href={`/papers/${paper.id}`}
+                      className="font-medium underline-offset-4 hover:underline"
+                    >
+                      {paper.title}
+                    </Link>
                     <p className="text-xs text-muted-foreground">
                       {paper.source_url ? (
                         <a
@@ -127,9 +108,7 @@ async function LibraryContent() {
                     </Badge>
                   </td>
                   <td className="p-3">
-                    {paper.reviews?.evidence_applicable != null
-                      ? `${paper.reviews.evidence_yes ?? 0}/${paper.reviews.evidence_applicable}`
-                      : "—"}
+                    {evidenceLabel(paper.reviews) ?? "—"}
                   </td>
                   <td className="p-3">
                     {paper.reviews?.relevance_score != null

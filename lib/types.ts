@@ -24,6 +24,28 @@ export type ReviewScores = {
   evidence_yes: number | null;
   evidence_applicable: number | null;
   relevance_score: number | null;
+  // The stored evidence review; used to count Partial verdicts.
+  evidence: unknown;
+};
+
+export type Review = ReviewScores & {
+  paper_id: string;
+  extraction: unknown;
+  relevance_note: string | null;
+  brief: string | null;
+  updated_at: string;
+};
+
+export type AgentStep = {
+  id: number;
+  run_id: string;
+  agent: string;
+  tool: string | null;
+  status: "running" | "ok" | "error";
+  summary: string | null;
+  duration_ms: number | null;
+  tokens: number | null;
+  created_at: string;
 };
 
 export type PaperWithScores = Paper & { reviews: ReviewScores | null };
