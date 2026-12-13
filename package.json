@@ -4,7 +4,8 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "eval:evidence": "tsx scripts/eval-evidence.ts"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.20.0",

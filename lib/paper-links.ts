@@ -55,6 +55,14 @@ export function parsePaperLink(input: string): PaperLink | null {
   return null;
 }
 
+// Where the PDF for a parsed link lives. bioRxiv needs a version; v1 is used
+// when the pasted link did not name one.
+export function pdfUrlFor(link: PaperLink): string {
+  if (link.source === "arxiv") return `https://arxiv.org/pdf/${link.id}`;
+  const hasVersion = /v\d+$/.test(link.canonicalUrl);
+  return `${link.canonicalUrl}${hasVersion ? "" : "v1"}.full.pdf`;
+}
+
 // Best-effort title lookup from the public metadata APIs. Any failure returns
 // the fallback title; the review agent can correct the title later.
 export async function fetchPaperTitle(link: PaperLink): Promise<string> {

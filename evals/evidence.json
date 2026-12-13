@@ -1,0 +1,140 @@
+{
+  "_instructions": "Ground truth for the evidence eval (npm run eval:evidence), which compares verdicts only: Yes, Partial, No or NA. 'evidence' and 'where' are optional notes. Papers with empty verdicts are skipped. PDFs are read from evals/papers/<file> (not committed); when a PDF is missing it is downloaded from source_url.",
+  "rubric_items": [
+    "experimental_validation",
+    "baselines",
+    "data_leakage_controls",
+    "reproducibility",
+    "statistical_support",
+    "publication_status",
+    "claims_match_evidence"
+  ],
+  "papers": [
+    {
+      "id": "boltz2",
+      "file": "boltz2.pdf",
+      "labels": {
+        "experimental_validation": {
+          "verdict": "",
+          "evidence": "",
+          "where": ""
+        },
+        "baselines": {
+          "verdict": "",
+          "evidence": "",
+          "where": ""
+        },
+        "data_leakage_controls": {
+          "verdict": "",
+          "evidence": "",
+          "where": ""
+        },
+        "reproducibility": {
+          "verdict": "",
+          "evidence": "",
+          "where": ""
+        },
+        "statistical_support": {
+          "verdict": "",
+          "evidence": "",
+          "where": ""
+        },
+        "publication_status": {
+          "verdict": "",
+          "evidence": "",
+          "where": ""
+        },
+        "claims_match_evidence": {
+          "verdict": "",
+          "evidence": "",
+          "where": ""
+        }
+      }
+    },
+    {
+      "id": "lp-pdbbind",
+      "file": "lp-pdbbind.pdf",
+      "labels": {
+        "experimental_validation": {
+          "verdict": "No",
+          "evidence": "All computational: retrains four scoring functions and tests on existing data (LP-PDBBind test, BDB2020+, Mpro and EGFR sets built from published structures and BindingDB). No new assays.",
+          "where": "Methods: Compilation of the BDB2020+ dataset; Preparation of two target-specific datasets"
+        },
+        "baselines": {
+          "verdict": "Partial",
+          "evidence": "Compares AutoDock Vina, RF-Score, IGN and DeepDTA, original vs retrained, on the same test sets. But these are older scoring functions, not current state of the art, and the original DeepDTA baseline was trained and tested on different data.",
+          "where": "Tables 1-3; SI: DeepDTA retraining"
+        },
+        "data_leakage_controls": {
+          "verdict": "Yes",
+          "evidence": "The paper's core contribution: splits by protein sequence similarity (Needleman-Wunsch, train-to-val/test cutoff 0.5) and ligand similarity (Dice on Morgan fingerprints, cutoff 0.99), plus an independent post-2020 BindingDB test set (BDB2020+) filtered against PDBBind.",
+          "where": "Methods: New splitting; SI: Similarity calculation"
+        },
+        "reproducibility": {
+          "verdict": "Partial",
+          "evidence": "GitHub repo (THGLab/LP-PDBBind) with split code, dataset CSVs and retraining scripts. Release of trained model weights is not stated.",
+          "where": "Data and code availability; SI Tables 1-2"
+        },
+        "statistical_support": {
+          "verdict": "Partial",
+          "evidence": "Main tables report mean plus or minus SD over 3 random initializations, and the LP test set is large (4,860). Target-specific results (Mpro n=40, EGFR n=23) and Table 4 are single values with no error bars.",
+          "where": "Tables 1-4"
+        },
+        "publication_status": {
+          "verdict": "No",
+          "evidence": "arXiv preprint (v3, Jan 2026); PMC lists v2 as not yet peer reviewed. Verify whether a journal version exists before finalizing.",
+          "where": "arXiv abstract page"
+        },
+        "claims_match_evidence": {
+          "verdict": "Partial",
+          "evidence": "Abstract says retrained models consistently perform better, but results are mixed: original DeepDTA beats retrained on the LP test set (RMSE 1.34 vs 2.29), Vina barely changes on Mpro, IGN correlation drops on Mpro, and BDB2020+ correlations are modest (R 0.18-0.54).",
+          "where": "Abstract vs Tables 1-3"
+        }
+      },
+      "status": "Draft labels by Claude from the arXiv v3 HTML. Confirm or change each verdict against your PDF.",
+      "evidence_score": "1/7 Yes",
+      "source_url": "https://arxiv.org/abs/2308.09639"
+    },
+    {
+      "id": "gems-cleansplit",
+      "file": "gems-cleansplit.pdf",
+      "labels": {
+        "experimental_validation": {
+          "verdict": "",
+          "evidence": "",
+          "where": ""
+        },
+        "baselines": {
+          "verdict": "",
+          "evidence": "",
+          "where": ""
+        },
+        "data_leakage_controls": {
+          "verdict": "",
+          "evidence": "",
+          "where": ""
+        },
+        "reproducibility": {
+          "verdict": "",
+          "evidence": "",
+          "where": ""
+        },
+        "statistical_support": {
+          "verdict": "",
+          "evidence": "",
+          "where": ""
+        },
+        "publication_status": {
+          "verdict": "",
+          "evidence": "",
+          "where": ""
+        },
+        "claims_match_evidence": {
+          "verdict": "",
+          "evidence": "",
+          "where": ""
+        }
+      }
+    }
+  ]
+}
