@@ -29,4 +29,9 @@ export type ReviewScores = {
 export type PaperWithScores = Paper & { reviews: ReviewScores | null };
 
 // Result of a server action, shown in the form that called it.
-export type ActionState = { error?: string; success?: string };
+export type ActionState = {
+  error?: string;
+  success?: string;
+  // Set when a paper was added, so the client can start its review run.
+  paperId?: string;
+};

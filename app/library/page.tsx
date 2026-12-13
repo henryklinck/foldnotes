@@ -2,6 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AddPaper } from "@/components/add-paper";
+import { AutoRefresh } from "@/components/auto-refresh";
 import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -76,6 +77,9 @@ async function LibraryContent() {
       )}
 
       <AddPaper />
+      <AutoRefresh
+        active={papers.some((p) => p.status === "queued" || p.status === "running")}
+      />
 
       {papers.length === 0 ? (
         <div className="rounded-lg border border-dashed p-8 text-center">

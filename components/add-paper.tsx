@@ -1,6 +1,7 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { addPaperFromLink, addUploadedPaper } from "@/app/library/actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -8,6 +9,16 @@ import { Label } from "@/components/ui/label";
 import { MAX_PDF_BYTES, PAPERS_BUCKET } from "@/lib/config";
 import { createClient } from "@/lib/supabase/client";
 import type { ActionState } from "@/lib/types";
+
+// Starts the review run for a paper that was just added. The route answers
+// as soon as the run is claimed; the library then shows its progress.
+async function startReview(paperId: string): Promise<void> {
+  try {
+    await fetch(`/api/papers/${paperId}/run`, { method: "POST" });
+  } catch {
+    // The paper stays "Queued" and can be started again later.
+  }
+}
 
 function Message({ state }: { state: ActionState }) {
   if (state.error) return <p className="text-sm text-red-500">{state.error}</p>;
@@ -22,6 +33,11 @@ function LinkForm() {
     addPaperFromLink,
     {},
   );
+  const router = useRouter();
+  useEffect(() => {
+    if (state.paperId) void startReview(state.paperId).then(() => router.refresh());
+  }, [state.paperId, router]);
+
   return (
     <form action={formAction} className="flex flex-col gap-2">
       <Label htmlFor="url">Paste an arXiv or bioRxiv link</Label>
@@ -46,6 +62,7 @@ function UploadForm() {
   const [state, setState] = useState<ActionState>({});
   const [uploading, setUploading] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const router = useRouter();
 
   const handleSubmit = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -92,6 +109,7 @@ function UploadForm() {
       const result = await addUploadedPaper(paperId, file.name);
       setState(result);
       if (result.success && inputRef.current) inputRef.current.value = "";
+      if (result.paperId) void startReview(result.paperId).then(() => router.refresh());
     } catch (error: unknown) {
       setState({
         error: error instanceof Error ? error.message : "The upload failed.",

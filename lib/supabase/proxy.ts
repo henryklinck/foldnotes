@@ -44,6 +44,9 @@ export async function updateSession(request: NextRequest) {
   const isAuthPage = pathname === "/auth" || pathname.startsWith("/auth/");
 
   // Every page is protected except the home page and the auth pages.
+  if (!user && pathname.startsWith("/api/")) {
+    return NextResponse.json({ error: "Sign in first." }, { status: 401 });
+  }
   if (!user && pathname !== "/" && !isAuthPage) {
     return redirectTo(request, "/auth/login", supabaseResponse);
   }

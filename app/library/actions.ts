@@ -53,15 +53,15 @@ export async function addPaperFromLink(
   if (capError) return { error: capError };
 
   const title = await fetchPaperTitle(link);
-  const { error } = await supabase.from("papers").insert({
-    user_id: userId,
-    title,
-    source_url: link.canonicalUrl,
-  });
+  const { data: inserted, error } = await supabase
+    .from("papers")
+    .insert({ user_id: userId, title, source_url: link.canonicalUrl })
+    .select("id")
+    .single<{ id: string }>();
   if (error) return { error: error.message };
 
   revalidatePath("/library");
-  return { success: `Added "${title}".` };
+  return { success: `Added "${title}". The review has started.`, paperId: inserted.id };
 }
 
 // Called after the browser has uploaded the PDF straight to Storage at
@@ -111,5 +111,5 @@ export async function addUploadedPaper(
   }
 
   revalidatePath("/library");
-  return { success: `Added "${title}".` };
+  return { success: `Added "${title}". The review has started.`, paperId };
 }
