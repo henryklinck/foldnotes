@@ -52,7 +52,9 @@ export function buildSearchablePdf(pages: string[]): SearchablePdf {
   let text = "";
   for (const page of pages) {
     pageStarts.push(text.length);
-    text += normalizeForMatch(page);
+    // Drop a page number printed on its own last line, so a quote that runs
+    // across a page break still matches.
+    text += normalizeForMatch(page.replace(/\n\s*\d{1,4}\s*$/, ""));
   }
   return { text, pageStarts };
 }
@@ -81,12 +83,42 @@ export function findQuote(quote: string, pdf: SearchablePdf): QuoteCheck {
   let from = 0;
   let firstOffset: number | null = null;
   for (const fragment of fragments) {
-    const offset = pdf.text.indexOf(fragment, from);
-    if (offset === -1) return { found: false, page: null };
+    let offset = pdf.text.indexOf(fragment, from);
+    let end = offset + fragment.length;
+    if (offset === -1) {
+      const split = findAcrossPageBreak(fragment, pdf);
+      if (!split) return { found: false, page: null };
+      ({ offset, end } = split);
+    }
     firstOffset ??= offset;
-    from = offset + fragment.length;
+    from = end;
   }
   return { found: true, page: pageAt(pdf, firstOffset ?? 0) };
+}
+
+// A sentence can be interrupted at a page break by a table, figure caption or
+// footnote placed at the top of the next page. This accepts a quote whose
+// first part ends a page and whose remainder appears on the following page.
+function findAcrossPageBreak(
+  fragment: string,
+  pdf: SearchablePdf,
+): { offset: number; end: number } | null {
+  for (let i = 0; i + 1 < pdf.pageStarts.length; i++) {
+    const pageEnd = pdf.pageStarts[i + 1];
+    const page = pdf.text.slice(pdf.pageStarts[i], pageEnd);
+    const nextPage = pdf.text.slice(pageEnd, pdf.pageStarts[i + 2] ?? pdf.text.length);
+    const longest = Math.min(fragment.length - MIN_FRAGMENT, page.length);
+    for (let length = longest; length >= MIN_FRAGMENT; length--) {
+      if (!page.endsWith(fragment.slice(0, length))) continue;
+      const restOffset = nextPage.indexOf(fragment.slice(length));
+      if (restOffset === -1) break;
+      return {
+        offset: pageEnd - length,
+        end: pageEnd + restOffset + fragment.length - length,
+      };
+    }
+  }
+  return null;
 }
 
 export function checkQuotes(
