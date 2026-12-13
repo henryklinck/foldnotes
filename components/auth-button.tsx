@@ -13,7 +13,13 @@ export async function AuthButton() {
 
   return user ? (
     <div className="flex items-center gap-4">
-      <span className="text-muted-foreground">{user.email}</span>
+      <Link href="/library" className="hover:underline underline-offset-4">
+        Library
+      </Link>
+      <Link href="/focus" className="hover:underline underline-offset-4">
+        Research focus
+      </Link>
+      <span className="hidden text-muted-foreground sm:inline">{user.email}</span>
       <LogoutButton />
     </div>
   ) : (
