@@ -15,6 +15,8 @@ import {
 } from "@/lib/agents/schemas";
 import {
   evidenceLabel,
+  FOCUS_CHANGED_LABEL,
+  focusChangedSince,
   humanize,
   RUBRIC_LABEL,
   RUBRIC_QUESTION,
@@ -232,7 +234,7 @@ async function PaperContent({ params }: { params: Promise<{ id: string }> }) {
   if (!userId) redirect("/auth/login");
 
   // Row-level security limits all three queries to the signed-in user's rows.
-  const [paperResult, reviewResult, stepsResult] = await Promise.all([
+  const [paperResult, reviewResult, stepsResult, focusResult] = await Promise.all([
     supabase.from("papers").select("*").eq("id", id).maybeSingle<Paper>(),
     supabase.from("reviews").select("*").eq("paper_id", id).maybeSingle<Review>(),
     supabase
@@ -241,6 +243,7 @@ async function PaperContent({ params }: { params: Promise<{ id: string }> }) {
       .eq("paper_id", id)
       .order("id")
       .returns<AgentStep[]>(),
+    supabase.from("research_focus").select("updated_at").maybeSingle<{ updated_at: string }>(),
   ]);
   const paper = paperResult.data;
   if (!paper) notFound();
@@ -336,6 +339,11 @@ async function PaperContent({ params }: { params: Promise<{ id: string }> }) {
                   ? `Relevance: ${review.relevance_score} of 5`
                   : "Relevance: not scored"}
               </p>
+              {focusChangedSince(focusResult.data?.updated_at, review.updated_at) && (
+                <Badge variant="outline" className="font-normal">
+                  {FOCUS_CHANGED_LABEL}
+                </Badge>
+              )}
             </div>
             <p className="mt-2 text-sm leading-relaxed">{review.relevance_note}</p>
             {review.relevance_score == null && (

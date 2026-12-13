@@ -48,6 +48,18 @@ export const RUBRIC_QUESTION: Record<RubricItem, string> = {
   claims_match_evidence: "Does the abstract claim only what the results show?",
 };
 
+// True when the research focus was edited after a review was saved, so the
+// review's relevance score was judged against an older focus.
+export function focusChangedSince(
+  focusUpdatedAt: string | null | undefined,
+  reviewUpdatedAt: string | null | undefined,
+): boolean {
+  if (!focusUpdatedAt || !reviewUpdatedAt) return false;
+  return new Date(focusUpdatedAt).getTime() > new Date(reviewUpdatedAt).getTime();
+}
+
+export const FOCUS_CHANGED_LABEL = "focus changed since this review";
+
 // "task_type" style values to words: "binder_design" -> "Binder design".
 export function humanize(value: string): string {
   const words = value.replaceAll("_", " ");

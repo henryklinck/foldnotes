@@ -9,6 +9,8 @@ import { Button } from "@/components/ui/button";
 import { TASK_TYPES } from "@/lib/agents/schemas";
 import {
   evidenceLabel,
+  FOCUS_CHANGED_LABEL,
+  focusChangedSince,
   humanize,
   READ_LABEL,
   STATUS_LABEL,
@@ -67,7 +69,10 @@ async function LibraryContent({ searchParams }: { searchParams: Promise<LibraryS
   if (!userId) redirect("/auth/login");
 
   const [focusResult, papersResult] = await Promise.all([
-    supabase.from("research_focus").select("user_id").maybeSingle(),
+    supabase
+      .from("research_focus")
+      .select("user_id, updated_at")
+      .maybeSingle<{ user_id: string; updated_at: string }>(),
     supabase
       .from("papers")
       .select(
@@ -210,6 +215,11 @@ async function LibraryContent({ searchParams }: { searchParams: Promise<LibraryS
                     {paper.reviews?.relevance_score != null
                       ? `${paper.reviews.relevance_score}/5`
                       : "—"}
+                    {focusChangedSince(focusResult.data?.updated_at, paper.reviews?.updated_at) && (
+                      <Badge variant="outline" className="ml-2 font-normal">
+                        {FOCUS_CHANGED_LABEL}
+                      </Badge>
+                    )}
                   </td>
                   <td className="p-3">{READ_LABEL[paper.read_status]}</td>
                   <td className="p-3 whitespace-nowrap text-muted-foreground">
